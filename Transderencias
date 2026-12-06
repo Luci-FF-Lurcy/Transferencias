@@ -1,100 +1,111 @@
 -- =====================================================
--- PASO 1: IDENTIFICAR BAJAS VOLUNTARIAS FIJO MASIVO
+-- PASO 1: IDENTIFICAR BAJAS VOLUNTARIAS FIJO
 -- =====================================================
 
--- Filtrar movimientos hasta obtener únicamente bajas
--- voluntarias netas de Fijo Masivo.
+WITH MOVIMIENTOS AS (
 
-SELECT *
+    SELECT *
+    FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
 
-FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
+    WHERE FECHA_PROCESO >= DATE '2026-11-01'
+      AND FECHA_PROCESO < DATE '2026-12-01'
+      AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+      AND TIPO_SERVICIO = 'PRIMARIA'
+      AND CLIENTE_PRUEBA = 'NO'
+      AND COINCIDENCIA_ALTA_BAJA = 'N'
 
-WHERE FECHA_PROCESO >= '20261101'
-AND FECHA_PROCESO < '20261201'
+),
 
-LIMIT 10000;
+HOMOLOGACION AS (
 
-SELECT *
+    SELECT *,
 
-FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
+        -- Homologación de productos
+        CASE
+            WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
+                THEN 'Internet'
+            WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
+                AND TECNOLOGIA = 'DTH'
+                THEN 'TV DTH'
+            WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
+                AND TECNOLOGIA IN ('HFC', 'GPON')
+                THEN 'Television'
+            WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
+                THEN 'Television'
+            WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
+                THEN 'Telefonia'
+            ELSE SUBPRODUCTO_HOMOLOGADO
+        END AS PRODUCTO_FINAL,
 
-WHERE FECHA_PROCESO >= DATE('20261101')
-AND FECHA_PROCESO < DATE('20261201')
+        -- Homologación de identificación
+        CASE
+            WHEN ID_IDENTIFICACION = 'Cedula de Identidad'
+                THEN 'CEDULA'
+            WHEN ID_IDENTIFICACION = 'Pasaporte'
+                THEN 'PASAPORTE'
+            WHEN ID_IDENTIFICACION = 'Ruc'
+                THEN 'RUC'
+            ELSE UPPER(ID_IDENTIFICACION)
+        END AS IDENTIFICACION_FINAL,
 
--- Movimientos de bajas
-AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+        -- Clasificación de bajas
+        CASE
+            WHEN ORIGEN = 'LEG'
+                AND TIPO_SOT = 'Desconexion de Servicio por Mora'
+                THEN 'MORA'
 
--- Tipos de servicio
-AND TIPO_SERVICIO IN ('MULTIPUNTOS', 'PRIMARIA')
+            WHEN ORIGEN = 'HWE'
+                AND MODALIDAD = 'Desvincular Grupo FMC'
+                THEN 'MORA'
 
--- Excluir clientes de prueba
-AND CLIENTE_PRUEBA IN ('N', 'NO')
+            WHEN ORIGEN = 'HWE'
+                AND TIPO_MOTIVO_ATENCION IN (
+                    'Deactivate by DC',
+                    'Desactivacion por cobranzas',
+                    'Desconexion de Servicio por Mora'
+                )
+                THEN 'MORA'
 
--- Conservar coincidencias Alta/Baja
---AND COINCIDENCIA_ALTA_BAJA IN ('N', 'S')
-AND COINCIDENCIA_ALTA_BAJA ='N'
+            WHEN TIPO_MOTIVO_ATENCION = 
+                'Deactivate by delay activation (DC)'
+                THEN 'DIFERIDA'
 
--- Crear familias
-AND SUBPRODUCTO_HOMOLOGADO IN ('Internet', 'Telefonia', 'Television', 'TV DTH')
+            ELSE 'VOLUNTARIA'
+        END AS TIPO_BAJA_FINAL,
 
--- Excluir bajas por mora y diferidas
-AND CASE
-    WHEN ORIGEN = 'LEG'
-         AND TIPO_SOT = 'Desconexion de Servicio por Mora'
-         THEN 'MORA'
+        -- Identificación de malas ventas
+        CASE
+            WHEN TIPO_MOTIVO_ATENCION IN (
+                'Control de Vta Escenario 1',
+                'Control de Vta Escenario 2',
+                'Control de Vta Escenario 3'
+            )
+                THEN 'SI'
+            ELSE 'NO'
+        END AS MALA_VENTA_FINAL
 
-    WHEN ORIGEN = 'HWE'
-         AND MODALIDAD = 'Desvincular Grupo FMC'
-         THEN 'MORA'
+    FROM MOVIMIENTOS
 
-    WHEN ORIGEN = 'HWE'
-         AND TIPO_MOTIVO_ATENCION IN (
-             'Deactivate by DC',
-             'Desactivacion por cobranzas',
-             'Desconexion de Servicio por Mora'
-         )
-         THEN 'MORA'
+),
 
-    WHEN TIPO_MOTIVO_ATENCION = 'Deactivate by delay activation (DC)'
-         THEN 'DIFERIDA'
+BAJAS_VOLUNTARIAS AS (
 
-    ELSE 'VOLUNTARIA'
-END = 'VOLUNTARIA';
+    SELECT *
+    FROM HOMOLOGACION
 
--- AND SEGMENTO_CLIENTE = 'MASIVO'
--- AND COINCIDENCIA_ALTA_BAJA = 'N'
+    WHERE TIPO_BAJA_FINAL = 'VOLUNTARIA'
+      AND MALA_VENTA_FINAL = 'NO'
 
--- =====================================================
--- PASO 2: OBTENER INFORMACIÓN DE REGIÓN
--- =====================================================
+)
 
--- GPON: OID_DB.MAPEO.TIC_HPS_LIBERADAS_GPON
--- HFC:  OID_DB.MAPEO.TIC_HPS_LIBERADAS_HFC
+-- Validación preliminar
 
--- Identificar el nodo de cada baja.
--- Cruzar con las tablas de mapeo regional.
+SELECT
+    PRODUCTO_FINAL,
+    IDENTIFICACION_FINAL,
+    SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
 
+FROM BAJAS_VOLUNTARIAS
 
-
--- =====================================================
--- PASO 3: CREAR VARIABLE REGIÓN
--- =====================================================
-
--- VARIABLE: REGION
-
--- GPON: utilizar región del mapeo GPON.
--- HFC: utilizar región del mapeo HFC.
--- Sin coincidencia o DTH: SIN ESPECIFICAR.
-
-
-
--- =====================================================
--- PASO 4: AGRUPAR Y VALIDAR BAJAS POR REGIÓN
--- =====================================================
-
--- Agrupar por FECHA_PROCESO (YYYYMM) y REGION.
--- Contabilizar las bajas voluntarias.
--- Comparar los resultados contra Tableau.
-
--- RESULTADO:
--- FECHA_PROCESO | REGION | BAJAS_VOLUNTARIAS
+GROUP BY 1, 2
+ORDER BY 1, 2;
