@@ -1,101 +1,99 @@
-WITH MOVIMIENTOS AS (
-
-    SELECT *
-    FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
-
-    WHERE FECHA_PROCESO >= DATE '2026-11-01'
-      AND FECHA_PROCESO < DATE '2026-12-01'
-      AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
-      AND TIPO_SERVICIO = 'PRIMARIA'
-      AND CLIENTE_PRUEBA = 'NO'
-      AND COINCIDENCIA_ALTA_BAJA = 'N'
-      AND DESCRIPCION_PLAN NOT IN ('claro video','CLARO_VIDEO_ADICIONAL','CLARO_VIDEO_FREEMIUM','CLARO_VIDEO_INCLUIDO','CLARO_VIDEO_INCLUIDO INT-GPON','CLARO_VIDEO_INCLUIDO INTERNET','CLARO_VIDEO_INCLUIDO_APROVISIONADOR','Descuento Claro Video INT','DUMMY FINANCIAMIENTO INTERNET GPON','DUMMY FINANCIAMIENTO INTERNET HFC')
-      AND SUBPRODUCTO_HOMOLOGADO NOT IN ('Arrendamiento de Equipos','Cloud','Datacenter','Datos','Servicios Administrados','Soluciones Administradas')
-),
-
-HOMOLOGACION AS (
-
-    SELECT *,
-
-        -- Homologación de productos
-        CASE
-            WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
-                THEN 'Internet'
-            WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
-                AND TECNOLOGIA = 'DTH'
-                THEN 'TV DTH'
-            WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
-                AND TECNOLOGIA IN ('HFC', 'GPON')
-                THEN 'Television'
-            WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
-                THEN 'Television'
-            WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
-                THEN 'Telefonia'
-            ELSE SUBPRODUCTO_HOMOLOGADO
-        END AS PRODUCTO_FINAL,
-
-        -- Homologación de identificación
-        CASE
-            WHEN ID_IDENTIFICACION IN ('CED' ,'PAS') THEN 'MASIVO'
-            WHEN ID_IDENTIFICACION = 'RUC' OR ID_IDENTIFICACION IS NULL THEN 'CORPORATIVO'
-            ELSE UPPER(ID_IDENTIFICACION)
-        END AS IDENTIFICACION_FINAL,
-
-        -- Clasificación de bajas
-        CASE
-            WHEN ORIGEN = 'LEG'
-                AND TIPO_SOT = 'Desconexion de Servicio por Mora'
-                THEN 'MORA'
-
-            WHEN ORIGEN = 'HWE'
-                AND MODALIDAD = 'Desvincular Grupo FMC'
-                THEN 'MORA'
-
-            WHEN ORIGEN = 'HWE'
-                AND TIPO_MOTIVO_ATENCION IN (
-                    'Deactivate by DC',
-                    'Desactivacion por cobranzas',
-                    'Desconexion de Servicio por Mora'
-                )
-                THEN 'MORA'
-
-            WHEN TIPO_MOTIVO_ATENCION = 
-                'Deactivate by delay activation (DC)'
-                THEN 'DIFERIDA'
-
-            ELSE 'VOLUNTARIA'
-        END AS TIPO_BAJA_FINAL,
-
-        -- Identificación de malas ventas
-        CASE
-            WHEN TIPO_MOTIVO_ATENCION IN (
-                'Control de Vta Escenario 1',
-                'Control de Vta Escenario 2',
-                'Control de Vta Escenario 3'
-            )
-                THEN 'SI'
-            ELSE 'NO'
-        END AS MALA_VENTA_FINAL
-    FROM MOVIMIENTOS
-
-),
-
-BAJAS_VOLUNTARIAS AS (
-
-    SELECT *
-    FROM HOMOLOGACION
-
-    WHERE TIPO_BAJA_FINAL = 'VOLUNTARIA'
-      AND MALA_VENTA_FINAL = 'NO'
-
-)
-
--- Validación preliminar
-
 SELECT
-    PRODUCTO_FINAL,
-    IDENTIFICACION_FINAL,
+
+    -- Homologación de productos
+    CASE
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
+            THEN 'Internet'
+        WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
+            AND TECNOLOGIA = 'DTH'
+            THEN 'TV DTH'
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
+            AND TECNOLOGIA IN ('HFC', 'GPON')
+            THEN 'Television'
+        WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
+            THEN 'Television'
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
+            THEN 'Telefonia'
+        ELSE SUBPRODUCTO_HOMOLOGADO
+    END AS PRODUCTO_FINAL,
+
+    -- Homologación de identificación
+    CASE
+        WHEN ID_IDENTIFICACION IN ('CED', 'PAS')
+            THEN 'MASIVO'
+        WHEN ID_IDENTIFICACION = 'RUC' OR ID_IDENTIFICACION IS NULL
+            THEN 'CORPORATIVO'
+        ELSE UPPER(ID_IDENTIFICACION)
+    END AS IDENTIFICACION_FINAL,
+
     SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
-FROM BAJAS_VOLUNTARIAS
+
+FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
+
+WHERE FECHA_PROCESO >= DATE '2026-11-01'
+    AND FECHA_PROCESO < DATE '2026-12-01'
+    AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+    AND TIPO_SERVICIO = 'PRIMARIA'
+    AND CLIENTE_PRUEBA = 'NO'
+    AND COINCIDENCIA_ALTA_BAJA = 'N'
+
+    -- Exclusión de planes
+    AND DESCRIPCION_PLAN NOT IN (
+        'claro video',
+        'CLARO_VIDEO_ADICIONAL',
+        'CLARO_VIDEO_FREEMIUM',
+        'CLARO_VIDEO_INCLUIDO',
+        'CLARO_VIDEO_INCLUIDO INT-GPON',
+        'CLARO_VIDEO_INCLUIDO INTERNET',
+        'CLARO_VIDEO_INCLUIDO_APROVISIONADOR',
+        'Descuento Claro Video INT',
+        'DUMMY FINANCIAMIENTO INTERNET GPON',
+        'DUMMY FINANCIAMIENTO INTERNET HFC'
+    )
+
+    -- Exclusión de subproductos
+    AND SUBPRODUCTO_HOMOLOGADO NOT IN (
+        'Arrendamiento de Equipos',
+        'Cloud',
+        'Datacenter',
+        'Datos',
+        'Servicios Administrados',
+        'Soluciones Administradas'
+    )
+
+    -- Exclusión de bajas por mora
+    AND NOT COALESCE(
+        ORIGEN = 'LEG'
+        AND TIPO_SOT = 'Desconexion de Servicio por Mora',
+        FALSE
+    )
+
+    AND NOT COALESCE(
+        ORIGEN = 'HWE'
+        AND MODALIDAD = 'Desvincular Grupo FMC',
+        FALSE
+    )
+
+    AND NOT COALESCE(
+        ORIGEN = 'HWE'
+        AND TIPO_MOTIVO_ATENCION IN (
+            'Deactivate by DC',
+            'Desactivacion por cobranzas',
+            'Desconexion de Servicio por Mora'
+        ),
+        FALSE
+    )
+
+    -- Exclusión de bajas diferidas
+    AND COALESCE(TIPO_MOTIVO_ATENCION, '') 
+        <> 'Deactivate by delay activation (DC)'
+
+    -- Exclusión de malas ventas
+    AND COALESCE(TIPO_MOTIVO_ATENCION, '') NOT IN (
+        'Control de Vta Escenario 1',
+        'Control de Vta Escenario 2',
+        'Control de Vta Escenario 3'
+    )
+
 GROUP BY 1, 2
-ORDER BY 1, 2
+ORDER BY 1, 2;
