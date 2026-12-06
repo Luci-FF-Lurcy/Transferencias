@@ -1,86 +1,336 @@
+
 WITH MOVIMIENTOS AS (
+
     SELECT *
+
     FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
-    WHERE FECHA_PROCESO >= DATE '2026-11-01'
-      AND FECHA_PROCESO < DATE '2026-12-01'
-      AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
-      AND TIPO_SERVICIO = 'PRIMARIA'
-      AND CLIENTE_PRUEBA = 'NO'
-      AND COINCIDENCIA_ALTA_BAJA = 'N'
-      AND DESCRIPCION_PLAN NOT IN ('claro video','CLARO_VIDEO_ADICIONAL','CLARO_VIDEO_FREEMIUM','CLARO_VIDEO_INCLUIDO','CLARO_VIDEO_INCLUIDO INT-GPON','CLARO_VIDEO_INCLUIDO INTERNET','CLARO_VIDEO_INCLUIDO_APROVISIONADOR','Descuento Claro Video INT','DUMMY FINANCIAMIENTO INTERNET GPON','DUMMY FINANCIAMIENTO INTERNET HFC')
-      AND SUBPRODUCTO_HOMOLOGADO NOT IN ('Arrendamiento de Equipos','Cloud','Datacenter','Datos','Servicios Administrados','Soluciones Administradas')
+
+    WHERE FECHA_PROCESO >= DATE '2026-07-01'
+    AND FECHA_PROCESO < DATE '2026-08-01'
+
+    AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+
+    AND TIPO_SERVICIO = 'PRIMARIA'
+
+    AND CLIENTE_PRUEBA = 'NO'
+
+    AND COINCIDENCIA_ALTA_BAJA = 'N'
+
+    AND DESCRIPCION_PLAN NOT IN (
+        'claro video',
+        'CLARO_VIDEO_ADICIONAL',
+        'CLARO_VIDEO_FREEMIUM',
+        'CLARO_VIDEO_INCLUIDO',
+        'CLARO_VIDEO_INCLUIDO INT-GPON',
+        'CLARO_VIDEO_INCLUIDO INTERNET',
+        'CLARO_VIDEO_INCLUIDO_APROVISIONADOR',
+        'Descuento Claro Video INT',
+        'DUMMY FINANCIAMIENTO INTERNET GPON',
+        'DUMMY FINANCIAMIENTO INTERNET HFC'
+    )
+
+    AND SUBPRODUCTO_HOMOLOGADO NOT IN (
+        'Arrendamiento de Equipos',
+        'Cloud',
+        'Datacenter',
+        'Datos',
+        'Servicios Administrados',
+        'Soluciones Administradas'
+    )
+
 ),
+
+
+-- =====================================================
+-- PASO 2: HOMOLOGACIÓN Y CLASIFICACIÓN
+-- =====================================================
 
 HOMOLOGACION AS (
+
     SELECT *,
-        -- Homologación de productos
-        CASE
-            WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
-                THEN 'Internet'
-            WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
-                AND TECNOLOGIA = 'DTH'
-                THEN 'TV DTH'
-            WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
-                AND TECNOLOGIA IN ('HFC', 'GPON')
-                THEN 'Television'
-            WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
-                THEN 'Television'
-            WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
-                THEN 'Telefonia'
-            ELSE SUBPRODUCTO_HOMOLOGADO
-        END AS PRODUCTO_FINAL,
-        -- Homologación de identificación
-        CASE
-            WHEN ID_IDENTIFICACION IN ('CED' ,'PAS') THEN 'MASIVO'
-            WHEN ID_IDENTIFICACION = 'RUC' OR ID_IDENTIFICACION IS NULL THEN 'CORPORATIVO'
-            ELSE UPPER(ID_IDENTIFICACION)
-        END AS IDENTIFICACION_FINAL,
-        -- Clasificación de bajas
-        CASE
-            WHEN ORIGEN = 'LEG'
-                AND TIPO_SOT = 'Desconexion de Servicio por Mora'
-                THEN 'MORA'
-            WHEN ORIGEN = 'HWE'
-                AND MODALIDAD = 'Desvincular Grupo FMC'
-                THEN 'MORA'
-            WHEN ORIGEN = 'HWE'
-                AND TIPO_MOTIVO_ATENCION IN (
-                    'Deactivate by DC',
-                    'Desactivacion por cobranzas',
-                    'Desconexion de Servicio por Mora'
-                )
-                THEN 'MORA'
-            WHEN TIPO_MOTIVO_ATENCION = 
-                'Deactivate by delay activation (DC)'
-                THEN 'DIFERIDA'
-            ELSE 'VOLUNTARIA'
-        END AS TIPO_BAJA_FINAL,
-        -- Identificación de malas ventas
-        CASE
-            WHEN TIPO_MOTIVO_ATENCION IN (
-                'Control de Vta Escenario 1',
-                'Control de Vta Escenario 2',
-                'Control de Vta Escenario 3'
-            )
-                THEN 'SI'
-            ELSE 'NO'
-        END AS MALA_VENTA_FINAL
+
+    -- Homologación de productos
+    CASE
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
+            THEN 'Internet'
+
+        WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
+             AND TECNOLOGIA = 'DTH'
+            THEN 'TV DTH'
+
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
+             AND TECNOLOGIA IN ('HFC', 'GPON')
+            THEN 'Television'
+
+        WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
+            THEN 'Television'
+
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
+            THEN 'Telefonia'
+
+        ELSE SUBPRODUCTO_HOMOLOGADO
+    END AS PRODUCTO_FINAL,
+
+
+    -- Homologación de identificación
+    CASE
+        WHEN ID_IDENTIFICACION IN ('CED', 'PAS')
+            THEN 'MASIVO'
+
+        WHEN ID_IDENTIFICACION = 'RUC'
+             OR ID_IDENTIFICACION IS NULL
+            THEN 'CORPORATIVO'
+
+        ELSE UPPER(ID_IDENTIFICACION)
+    END AS IDENTIFICACION_FINAL,
+
+
+    -- Clasificación de bajas
+    CASE
+        WHEN ORIGEN = 'LEG'
+             AND TIPO_SOT = 'Desconexion de Servicio por Mora'
+            THEN 'MORA'
+
+        WHEN ORIGEN = 'HWE'
+             AND MODALIDAD = 'Desvincular Grupo FMC'
+            THEN 'MORA'
+
+        WHEN ORIGEN = 'HWE'
+             AND TIPO_MOTIVO_ATENCION IN (
+                 'Deactivate by DC',
+                 'Desactivacion por cobranzas',
+                 'Desconexion de Servicio por Mora'
+             )
+            THEN 'MORA'
+
+        WHEN TIPO_MOTIVO_ATENCION =
+             'Deactivate by delay activation (DC)'
+            THEN 'DIFERIDA'
+
+        ELSE 'VOLUNTARIA'
+    END AS TIPO_BAJA_FINAL,
+
+
+    -- Identificación de malas ventas
+    CASE
+        WHEN TIPO_MOTIVO_ATENCION IN (
+            'Control de Vta Escenario 1',
+            'Control de Vta Escenario 2',
+            'Control de Vta Escenario 3'
+        )
+            THEN 'SI'
+
+        ELSE 'NO'
+    END AS MALA_VENTA_FINAL
+
     FROM MOVIMIENTOS
+
 ),
 
+
+-- =====================================================
+-- PASO 3: FILTRAR BAJAS VOLUNTARIAS
+-- =====================================================
+
 BAJAS_VOLUNTARIAS AS (
+
     SELECT *
+
     FROM HOMOLOGACION
+
     WHERE TIPO_BAJA_FINAL = 'VOLUNTARIA'
-      AND MALA_VENTA_FINAL = 'NO'
+    AND MALA_VENTA_FINAL = 'NO'
+
+),
+
+
+-- =====================================================
+-- PASO 4: MAPEO REGIONAL GPON
+-- =====================================================
+
+MAPEO_GPON AS (
+
+    SELECT DISTINCT
+        CLUSTE,
+
+        CASE
+            WHEN REGION = 'R1' THEN 'REGION 1'
+            WHEN REGION = 'R2' THEN 'REGION 2'
+        END AS REGION
+
+    FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_GPON
+
+    WHERE FECHA_PROCESO = (
+        SELECT MAX(FECHA_PROCESO)
+        FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_GPON
+    )
+
+),
+
+
+-- =====================================================
+-- PASO 5: MAPEO REGIONAL HFC
+-- =====================================================
+
+MAPEO_HFC AS (
+
+    SELECT DISTINCT
+        NODO,
+
+        CASE
+            WHEN REGION_HUB IN ('R1', 'REGION 1')
+                THEN 'REGION 1'
+
+            WHEN REGION_HUB IN ('R2', 'REGION 2')
+                THEN 'REGION 2'
+        END AS REGION
+
+    FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_HFC
+
+    WHERE FECHA_PROCESO = (
+        SELECT MAX(FECHA_PROCESO)
+        FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_HFC
+    )
+
+),
+
+
+-- =====================================================
+-- PASO 6: HOMOLOGAR REGIONES
+-- =====================================================
+
+MAPEO_RED AS (
+
+    SELECT
+        'GPON' AS TECNOLOGIA,
+        CLUSTE AS NODO_MAPEO,
+        REGION
+
+    FROM MAPEO_GPON
+
+    UNION ALL
+
+    SELECT
+        'HFC' AS TECNOLOGIA,
+        NODO AS NODO_MAPEO,
+        REGION
+
+    FROM MAPEO_HFC
+
+),
+
+
+-- =====================================================
+-- PASO 7: NODOS DE LAS BAJAS
+-- =====================================================
+
+NODO_BAJAS AS (
+
+    SELECT DISTINCT
+        TECNOLOGIA,
+        NODO AS NODO_FINAL
+
+    FROM BAJAS_VOLUNTARIAS
+
+    WHERE TECNOLOGIA IN ('GPON', 'HFC')
+
+),
+
+
+-- =====================================================
+-- PASO 8: REGIÓN DE NODOS
+-- =====================================================
+
+REGION_NODOS AS (
+
+    SELECT
+        A.TECNOLOGIA,
+        A.NODO_FINAL,
+
+        CASE
+            WHEN COUNT(DISTINCT B.REGION) = 1
+                THEN MAX(B.REGION)
+
+            ELSE 'SIN ESPECIFICAR'
+        END AS REGION_FINAL
+
+    FROM NODO_BAJAS AS A
+
+    LEFT JOIN MAPEO_RED AS B
+
+        ON A.TECNOLOGIA = B.TECNOLOGIA
+
+        AND (
+            A.NODO_FINAL = B.NODO_MAPEO
+            OR SUBSTR(A.NODO_FINAL, 1, 6) = B.NODO_MAPEO
+            OR SUBSTR(A.NODO_FINAL, 4, 6) = B.NODO_MAPEO
+            OR SUBSTR(A.NODO_FINAL, 1, 5) = B.NODO_MAPEO
+        )
+
+    GROUP BY 1, 2
+
+),
+
+
+-- =====================================================
+-- PASO 9: CRUCE REGIÓN POR BAJAS
+-- =====================================================
+
+BAJAS_REGION AS (
+
+    SELECT
+        A.*,
+
+        COALESCE(
+            B.REGION_FINAL,
+            'SIN ESPECIFICAR'
+        ) AS REGION_FINAL
+
+    FROM BAJAS_VOLUNTARIAS A
+
+    LEFT JOIN REGION_NODOS B
+
+        ON A.TECNOLOGIA = B.TECNOLOGIA
+        AND A.NODO = B.NODO_FINAL
+
 )
 
--- Validación preliminar
+
+-- =====================================================
+-- RESULTADO FINAL
+-- =====================================================
+
+SELECT
+    TO_CHAR(FECHA_PROCESO, 'YYYYMM') AS PERIODO,
+
+    PRODUCTO_FINAL,
+
+    IDENTIFICACION_FINAL,
+
+    REGION_FINAL,
+
+    SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
+
+FROM BAJAS_REGION
+
+GROUP BY 1, 2, 3, 4
+
+ORDER BY 1, 2, 3, 4;
+;
+
+-- =====================================================
+-- PASO 6: VALIDACIÓN PRELIMINAR
+-- =====================================================
 
 SELECT
     PRODUCTO_FINAL,
     IDENTIFICACION_FINAL,
+    REGION_FINAL,
+
     SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
-FROM BAJAS_VOLUNTARIAS
-GROUP BY 1, 2
-ORDER BY 1, 2
+
+FROM BAJAS_REGION
+
+GROUP BY 1, 2, 3
+
+ORDER BY 1, 2, 3
