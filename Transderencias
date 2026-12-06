@@ -1,34 +1,99 @@
--- =====================================================
--- PASO 1: EXPLORAR TABLA DE ABONADOS Y BAJAS
--- =====================================================
-
 SELECT
-    GRUPO_ORIGEN,
-    TIPO_BAJA,
-    FAMILIA,
-    ID_IDENTIFICACION_GRUPO,
-    TECNOLOGIA,
 
-    -- Cantidad de registros
-    COUNT(*) AS REGISTROS,
+    -- Homologación de productos
+    CASE
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
+            THEN 'Internet'
+        WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
+            AND TECNOLOGIA = 'DTH'
+            THEN 'TV DTH'
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
+            AND TECNOLOGIA IN ('HFC', 'GPON')
+            THEN 'Television'
+        WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
+            THEN 'Television'
+        WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
+            THEN 'Telefonia'
+        ELSE SUBPRODUCTO_HOMOLOGADO
+    END AS PRODUCTO_FINAL,
 
-    -- Cantidad de servicios
-    SUM(TOTAL_SERVICIOS) AS SERVICIOS,
+    -- Homologación de identificación
+    CASE
+        WHEN ID_IDENTIFICACION IN ('CED', 'PAS')
+            THEN 'MASIVO'
+        WHEN ID_IDENTIFICACION = 'RUC' OR ID_IDENTIFICACION IS NULL
+            THEN 'CORPORATIVO'
+        ELSE UPPER(ID_IDENTIFICACION)
+    END AS IDENTIFICACION_FINAL,
 
-    -- Servicios con información de nodo disponible
-    SUM(
-        CASE
-            WHEN NODO_FINAL IS NOT NULL
-                AND TRIM(NODO_FINAL) <> ''
-                THEN TOTAL_SERVICIOS
-            ELSE 0
-        END
-    ) AS SERVICIOS_CON_NODO
+    SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
 
-FROM SANDBOX.SAC_RET.SAC_ABONADOS_BAJAS_INT_PROG
+FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
 
--- Periodo que estamos comparando
-WHERE FECHA_PROCESO = '202607'
+WHERE FECHA_PROCESO >= DATE '2026-11-01'
+    AND FECHA_PROCESO < DATE '2026-12-01'
+    AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+    AND TIPO_SERVICIO = 'PRIMARIA'
+    AND CLIENTE_PRUEBA = 'NO'
+    AND COINCIDENCIA_ALTA_BAJA = 'N'
 
-GROUP BY 1, 2, 3, 4, 5
-ORDER BY 1, 2, 3, 4, 5;
+    -- Exclusión de planes
+    AND DESCRIPCION_PLAN NOT IN (
+        'claro video',
+        'CLARO_VIDEO_ADICIONAL',
+        'CLARO_VIDEO_FREEMIUM',
+        'CLARO_VIDEO_INCLUIDO',
+        'CLARO_VIDEO_INCLUIDO INT-GPON',
+        'CLARO_VIDEO_INCLUIDO INTERNET',
+        'CLARO_VIDEO_INCLUIDO_APROVISIONADOR',
+        'Descuento Claro Video INT',
+        'DUMMY FINANCIAMIENTO INTERNET GPON',
+        'DUMMY FINANCIAMIENTO INTERNET HFC'
+    )
+
+    -- Exclusión de subproductos
+    AND SUBPRODUCTO_HOMOLOGADO NOT IN (
+        'Arrendamiento de Equipos',
+        'Cloud',
+        'Datacenter',
+        'Datos',
+        'Servicios Administrados',
+        'Soluciones Administradas'
+    )
+
+    -- Exclusión de bajas por mora
+    AND NOT COALESCE(
+        ORIGEN = 'LEG'
+        AND TIPO_SOT = 'Desconexion de Servicio por Mora',
+        FALSE
+    )
+
+    AND NOT COALESCE(
+        ORIGEN = 'HWE'
+        AND MODALIDAD = 'Desvincular Grupo FMC',
+        FALSE
+    )
+
+    AND NOT COALESCE(
+        ORIGEN = 'HWE'
+        AND TIPO_MOTIVO_ATENCION IN (
+            'Deactivate by DC',
+            'Desactivacion por cobranzas',
+            'Desconexion de Servicio por Mora'
+        ),
+        FALSE
+    )
+
+    -- Exclusión de bajas diferidas
+    AND COALESCE(TIPO_MOTIVO_ATENCION, '') 
+        <> 'Deactivate by delay activation (DC)'
+
+    -- Exclusión de malas ventas
+    AND COALESCE(TIPO_MOTIVO_ATENCION, '') NOT IN (
+        'Control de Vta Escenario 1',
+        'Control de Vta Escenario 2',
+        'Control de Vta Escenario 3'
+    )
+
+GROUP BY 1, 2
+ORDER BY 1, 2
