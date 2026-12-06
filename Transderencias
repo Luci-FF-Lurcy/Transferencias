@@ -1,0 +1,100 @@
+-- =====================================================
+-- PASO 1: IDENTIFICAR BAJAS VOLUNTARIAS FIJO MASIVO
+-- =====================================================
+
+-- Filtrar movimientos hasta obtener únicamente bajas
+-- voluntarias netas de Fijo Masivo.
+
+SELECT *
+
+FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
+
+WHERE FECHA_PROCESO >= '20261101'
+AND FECHA_PROCESO < '20261201'
+
+LIMIT 10000;
+
+SELECT *
+
+FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
+
+WHERE FECHA_PROCESO >= DATE('20261101')
+AND FECHA_PROCESO < DATE('20261201')
+
+-- Movimientos de bajas
+AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+
+-- Tipos de servicio
+AND TIPO_SERVICIO IN ('MULTIPUNTOS', 'PRIMARIA')
+
+-- Excluir clientes de prueba
+AND CLIENTE_PRUEBA IN ('N', 'NO')
+
+-- Conservar coincidencias Alta/Baja
+--AND COINCIDENCIA_ALTA_BAJA IN ('N', 'S')
+AND COINCIDENCIA_ALTA_BAJA ='N'
+
+-- Crear familias
+AND SUBPRODUCTO_HOMOLOGADO IN ('Internet', 'Telefonia', 'Television', 'TV DTH')
+
+-- Excluir bajas por mora y diferidas
+AND CASE
+    WHEN ORIGEN = 'LEG'
+         AND TIPO_SOT = 'Desconexion de Servicio por Mora'
+         THEN 'MORA'
+
+    WHEN ORIGEN = 'HWE'
+         AND MODALIDAD = 'Desvincular Grupo FMC'
+         THEN 'MORA'
+
+    WHEN ORIGEN = 'HWE'
+         AND TIPO_MOTIVO_ATENCION IN (
+             'Deactivate by DC',
+             'Desactivacion por cobranzas',
+             'Desconexion de Servicio por Mora'
+         )
+         THEN 'MORA'
+
+    WHEN TIPO_MOTIVO_ATENCION = 'Deactivate by delay activation (DC)'
+         THEN 'DIFERIDA'
+
+    ELSE 'VOLUNTARIA'
+END = 'VOLUNTARIA';
+
+-- AND SEGMENTO_CLIENTE = 'MASIVO'
+-- AND COINCIDENCIA_ALTA_BAJA = 'N'
+
+-- =====================================================
+-- PASO 2: OBTENER INFORMACIÓN DE REGIÓN
+-- =====================================================
+
+-- GPON: OID_DB.MAPEO.TIC_HPS_LIBERADAS_GPON
+-- HFC:  OID_DB.MAPEO.TIC_HPS_LIBERADAS_HFC
+
+-- Identificar el nodo de cada baja.
+-- Cruzar con las tablas de mapeo regional.
+
+
+
+-- =====================================================
+-- PASO 3: CREAR VARIABLE REGIÓN
+-- =====================================================
+
+-- VARIABLE: REGION
+
+-- GPON: utilizar región del mapeo GPON.
+-- HFC: utilizar región del mapeo HFC.
+-- Sin coincidencia o DTH: SIN ESPECIFICAR.
+
+
+
+-- =====================================================
+-- PASO 4: AGRUPAR Y VALIDAR BAJAS POR REGIÓN
+-- =====================================================
+
+-- Agrupar por FECHA_PROCESO (YYYYMM) y REGION.
+-- Contabilizar las bajas voluntarias.
+-- Comparar los resultados contra Tableau.
+
+-- RESULTADO:
+-- FECHA_PROCESO | REGION | BAJAS_VOLUNTARIAS
