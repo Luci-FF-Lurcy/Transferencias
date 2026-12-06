@@ -1,7 +1,3 @@
--- =====================================================
--- PASO 1: IDENTIFICAR BAJAS VOLUNTARIAS FIJO
--- =====================================================
-
 WITH MOVIMIENTOS AS (
 
     SELECT *
@@ -13,7 +9,8 @@ WITH MOVIMIENTOS AS (
       AND TIPO_SERVICIO = 'PRIMARIA'
       AND CLIENTE_PRUEBA = 'NO'
       AND COINCIDENCIA_ALTA_BAJA = 'N'
-
+      AND DESCRIPCION_PLAN NOT IN ('claro video','CLARO_VIDEO_ADICIONAL','CLARO_VIDEO_FREEMIUM','CLARO_VIDEO_INCLUIDO','CLARO_VIDEO_INCLUIDO INT-GPON','CLARO_VIDEO_INCLUIDO INTERNET','CLARO_VIDEO_INCLUIDO_APROVISIONADOR','Descuento Claro Video INT','DUMMY FINANCIAMIENTO INTERNET GPON','DUMMY FINANCIAMIENTO INTERNET HFC')
+      AND SUBPRODUCTO_HOMOLOGADO NOT IN ('Arrendamiento de Equipos','Cloud','Datacenter','Datos','Servicios Administrados','Soluciones Administradas')
 ),
 
 HOMOLOGACION AS (
@@ -39,12 +36,8 @@ HOMOLOGACION AS (
 
         -- Homologación de identificación
         CASE
-            WHEN ID_IDENTIFICACION = 'Cedula de Identidad'
-                THEN 'CEDULA'
-            WHEN ID_IDENTIFICACION = 'Pasaporte'
-                THEN 'PASAPORTE'
-            WHEN ID_IDENTIFICACION = 'Ruc'
-                THEN 'RUC'
+            WHEN ID_IDENTIFICACION IN ('CED' ,'PAS') THEN 'MASIVO'
+            WHEN ID_IDENTIFICACION = 'RUC' OR ID_IDENTIFICACION IS NULL THEN 'CORPORATIVO'
             ELSE UPPER(ID_IDENTIFICACION)
         END AS IDENTIFICACION_FINAL,
 
@@ -83,7 +76,6 @@ HOMOLOGACION AS (
                 THEN 'SI'
             ELSE 'NO'
         END AS MALA_VENTA_FINAL
-
     FROM MOVIMIENTOS
 
 ),
@@ -104,8 +96,6 @@ SELECT
     PRODUCTO_FINAL,
     IDENTIFICACION_FINAL,
     SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
-
 FROM BAJAS_VOLUNTARIAS
-
 GROUP BY 1, 2
-ORDER BY 1, 2;
+ORDER BY 1, 2
