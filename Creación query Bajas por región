@@ -1,0 +1,272 @@
+SELECT *, 
+		CASE
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 26-25 ', 'CICLO 26-25 ', 'CICLO 26-25', 'Ciclo Completo ', 
+		                          'CICLO FMC DIA 26-25 ', 'CICLO DIA 26 FECHA MAX PAGO DIA 08 PROXIMO MES ') THEN 'CICLO FMC DIA 26-25'
+		    WHEN NOMBRE_CICLO IN ('CICLO 11-10 ', 'CICLO FMC DIA 11-10 ', 'Ciclo 2 Mensual ', 'Ciclo Datos Autoconsumo ', 
+		        				  'Ciclo 2 ', 'CICLO FMC DIA 11-10 ', 'CICLO FMC DIA 11-10 ', 'CICLO DIA 11 FECHA MAX PAGO DIA 23 ') THEN 'CICLO FMC DIA 11-10'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 24-23 ', 'CICLO 23-24 ', 'CICLO FMC DIA 24-23 ','CICLO FMC DIA 24-23 ', 'CICLO DIA 24 FECHA MAX PAGO DIA 06 PROXIMO MES ') THEN 'CICLO FMC DIA 24-23'
+		    WHEN NOMBRE_CICLO IN ('CICLO DIA 2-1 ', 'CICLO FMC DIA 2-1 ', 'CICLO FMC DIA 2-1 ', 'CICLO DIA 2 FECHA MAX PAGO DIA 14 ', 'CICLO DIA 2 FECHA MAX PAGO DIA 15 ') THEN 'CICLO FMC DIA 2-1'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 8-7 ', 'CICLO DIA 8 FECHA MAX PAGO DIA 20 ') THEN 'CICLO FMC DIA 8-7'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 15-14 ', 'CICLO DIA 15-14 ', 'CICLO DIA 15 FECHA MAX PAGO DIA 27 ','CICLO DIA 15 FECHA MAX PAGO DIA 26 ') THEN 'CICLO FMC DIA 15-14'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 19-18 ', '29 ') THEN 'CICLO FMC DIA 19-18'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 21-20 ', '30 ') THEN 'CICLO FMC DIA 21-20'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 28-27 ', '31 ') THEN 'CICLO FMC DIA 28-27'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 17-16 ', '28 ') THEN 'CICLO FMC DIA 17-16'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 13-12 ', '27 ') THEN 'CICLO FMC DIA 13-12'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 4-3 ', '25 ') THEN 'CICLO FMC DIA 4-3'
+		    WHEN NOMBRE_CICLO IN ('CICLO FMC DIA 6-5 ', '26 ') THEN 'CICLO FMC DIA 6-5'   ELSE '-' 
+		END AS CICLO_FINAL
+FROM (    SELECT   A.*,
+			       B.CAMPANIA_SAC,
+				   C.CAMPANIA_SAC_2
+			  FROM (  SELECT *,
+						       CASE 
+						            WHEN ID_IDENTIFICACION='CEDULA'     AND LENGTH(IDENTIFICACION)<10 THEN '*'||IDENTIFICACION 
+						            WHEN ID_IDENTIFICACION='RUC'        AND LENGTH(IDENTIFICACION)<13 THEN '*'||IDENTIFICACION 
+						            WHEN ID_IDENTIFICACION='PASAPORTE'  AND LENGTH(IDENTIFICACION)<10 THEN '*'||IDENTIFICACION   ELSE IDENTIFICACION
+						        END ID_SCANDAL,
+						       CASE
+						            WHEN TIPO_MOTIVO_ATENCION ='Control de Vta Escenario 3' THEN 'SI' 
+						            WHEN TIPO_MOTIVO_ATENCION ='Control de Vta Escenario 2' THEN 'SI' 
+						            WHEN TIPO_MOTIVO_ATENCION ='Control de Vta Escenario 1' THEN 'SI' ELSE 'NO'
+						        END MALA_VENTA  
+								
+						  FROM (  SELECT B.*,
+						                 C.OFICINA_EJECUTIVO     AS OFICINA_EJECUTIVO_2,
+						                 C.CANAL_VENTA_EJECUTIVO AS CANAL_VENTA_EJECUTIVO_2,
+						                 C.MARCA AS MARCA_INV,
+						                 C.MODELO AS MODELO_INV,
+						                 C.ANCHO_BANDA_INV
+								   FROM ( SELECT   
+								                  FECHA_PROCESO,
+												  SUBSCRIBER_ID,
+											      IDENTIFICACION,
+											      PRODUCTO,
+											      USUARIO_REGISTRO,
+											      NUM_SERVICIOS,
+											      TECNOLOGIA,
+											      OFICINA_EJECUTIVO,    
+												  DESCRIPCION_PLAN,    
+												  DESCRIPCION_FORMA_PAGO,
+											      CANTON,    
+												  PID_NUEVO,
+											      SEGMENTO,
+											      SEGMENTO_CLIENTE,
+											      ORIGEN,
+											      TIPO_SERVICIO,    
+												  NOMBRE_COMPLETO,    
+												  CLIENTE_PRUEBA,
+											      MODALIDAD,    
+												  TIPOTRANSACCION,
+											      PROYECTO,
+											      CODIGO_SUCURSAL,
+											      CODIGO_CLIENTE,
+											      NOMBRE_BUNDLE,    
+												  ALTA_DIFERIDA,    
+												  TARIFA_BASICA,
+											      ANCHO_BANDA, -- BW,
+											      NUMERO_SERVICIO,
+											      CUENTA,
+											      FECHA_INSTALACION,
+											      EJECUTIVO,
+											      FECHA_INGRESO,    
+												  TIPO_MOTIVO_ATENCION,
+											      FECHA_CANCELACION,      
+											      TIPO_SOT,
+											      CANAL_VENTA_EJECUTIVO,
+											      REGION_EJECUTIVO,
+											      SERIE,    
+												  USUARIO_ULTIMA_TRANSACCION,    
+												  ID_PLAN,
+											      NODO,
+											      CODIGO_CLUSTER,
+											      NOMBRE_CICLO,
+											      SOT,
+											      ESTADO_SOT,
+											      CASE
+													   WHEN ID_IDENTIFICACION = 'Cedula de Identidad' THEN 'CEDULA'
+													   WHEN ID_IDENTIFICACION = 'Pasaporte'           THEN 'PASAPORTE'
+											           WHEN ID_IDENTIFICACION = 'Ruc'                 THEN 'RUC'   ELSE  UPPER(ID_IDENTIFICACION) 
+												  END AS ID_IDENTIFICACION,
+											      CASE
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'                                   THEN  'Internet'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'TV' AND TECNOLOGIA = 'DTH'                  THEN  'TV DTH'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'Television' AND TECNOLOGIA = 'DTH'          THEN  'TV DTH'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'TV' AND TECNOLOGIA = 'HFC'                  THEN  'Television'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'IPTV' AND TECNOLOGIA = 'DTH'                THEN  'TV DTH'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'OTT'                                        THEN  'Television'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'IPTV'                                       THEN  'Television'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'TV' AND TECNOLOGIA = 'GPON'                 THEN  'Television'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'                                 THEN  'Telefonia'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'ADICIONALES INTERNET'                       THEN  'Componentes Adicionales de Internet'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'ADICIONALES TV' AND TECNOLOGIA = 'DTH'      THEN  'Servicios Adicionales de Television DTH'
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'ADICIONALES TV' AND TECNOLOGIA = 'HFC'      THEN  'Servicios Adicionales de Television'                        
+											           WHEN SUBPRODUCTO_HOMOLOGADO = 'ADICIONALES TELEFONIA'                      THEN  'Componentes Adicionales de Telefonía' ELSE  SUBPRODUCTO_HOMOLOGADO
+											       END AS SUBPRODUCTO_HOMOLOGADO,
+											      SUBPRODUCTO_HOMOLOGADO AS FAMILIA_ORIG,
+											      CASE
+												      WHEN TIPO_BUNDLE = '1 PLAY + Internet'                          THEN  '1 PLAY - Internet'
+												      WHEN TIPO_BUNDLE = '1 PLAY Internet'                            THEN  '1 PLAY - Internet'
+												      WHEN TIPO_BUNDLE = '1 PLAY  Internet'                           THEN  '1 PLAY - Internet'
+												      WHEN TIPO_BUNDLE = '1 PLAY + Linea Fija'                        THEN  '1 PLAY - Telefonia'
+												      WHEN TIPO_BUNDLE = '1 PLAY Linea Fija'                          THEN  '1 PLAY - Telefonia'
+												      WHEN TIPO_BUNDLE = '1 PLAY  Linea Fija'                         THEN  '1 PLAY - Telefonia'
+												      WHEN TIPO_BUNDLE = '1 PLAY + Tv'                                THEN  '1 PLAY - Television'
+												      WHEN TIPO_BUNDLE = '1 PLAY Tv'                                  THEN  '1 PLAY - Television'
+												      WHEN TIPO_BUNDLE = '1 PLAY Iptv'                                THEN  '1 PLAY - Television'
+												      WHEN TIPO_BUNDLE = '1 PLAY Ott'                                 THEN  '1 PLAY - Television'
+												      WHEN TIPO_BUNDLE = '2 PLAY Internet + Linea Fija'               THEN  '2 PLAY - Internet + Telefonia'
+												      WHEN TIPO_BUNDLE = '2 PLAY Internet+Telefonia'                  THEN  '2 PLAY - Internet + Telefonia'
+												      WHEN TIPO_BUNDLE = '2 PLAY Internet + Tv'                       THEN  '2 PLAY - Internet + Television'
+												      WHEN TIPO_BUNDLE = '2 PLAY Internet+Television'                 THEN  '2 PLAY - Internet + Television'
+												      WHEN TIPO_BUNDLE = '2 PLAY Linea Fija + Tv'                     THEN  '2 PLAY - Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '2 PLAY Telefonia+Television'                THEN  '2 PLAY - Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '2 PLAY Internet + Ott'                      THEN  '2 PLAY - Internet + Television'
+												      WHEN TIPO_BUNDLE = '2 PLAY Internet + Iptv'                     THEN  '2 PLAY - Internet + Television'
+												      WHEN TIPO_BUNDLE = '3 PLAY Internet + Linea Fija + Tv'          THEN '3 PLAY - Internet + Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '3 PLAY Internet+Telefonia+Television + Tv'  THEN '3 PLAY - Internet + Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '3 PLAY Internet+Telefonia+Television'       THEN '3 PLAY - Internet + Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '3 PLAY - Internet + Telefonia + Television' THEN '3 PLAY - Internet + Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '3 PLAY Internet + Linea Fija + Ott'         THEN '3 PLAY - Internet + Telefonia + Television'
+												      WHEN TIPO_BUNDLE = '3 PLAY Internet + Iptv + Linea Fija'        THEN '3 PLAY - Internet + Telefonia + Television'        ELSE TIPO_BUNDLE
+											      END AS TIPO_PAQUETE,
+											    CASE
+											          WHEN ORIGEN = 'LEG' AND TIPO_SOT IN ('Desconexion de Servicio por Mora') THEN 'MORA'
+											          WHEN ORIGEN = 'HWE' AND MODALIDAD = 'Desvincular Grupo FMC' THEN 'MORA'
+											          WHEN ORIGEN = 'HWE' AND TIPO_MOTIVO_ATENCION in ('Deactivate by DC','Desactivacion por cobranzas','Desconexion de Servicio por Mora') THEN 'MORA'
+											          WHEN TIPO_MOTIVO_ATENCION ='Deactivate by delay activation (DC)' THEN 'DIFERIDA' ELSE 'VOLUNTARIA'
+											     END TIPO_BAJA,                   
+											   	MOTIVO_SUSPENSION,
+											    TELEFONOS,
+											    DIRECCION, 
+											    PARROQUIA,
+											    MARCA,
+											    MODELO,
+											    CONTRATISTA,
+											    TIPO_TRABAJO,
+											    CANAL_FINAL,
+											    COINCIDENCIA_ALTA_BAJA,
+											    ORIGEN_VENTA, 
+											    ID_CICLO,
+											    REGION_F AS REGION
+											FROM ( SELECT A.*,  
+											             CASE 
+														      WHEN A.CANTON='BOLIVAR' AND A.REGION_EJECUTIVO IN ('MONTE OLIVO','SAN VICENTE DE PUSIR','SAN RAFAEL','LOS ANDES') THEN 'R1'
+											                  WHEN A.CANTON='BOLIVAR' AND A.REGION_EJECUTIVO IN ('MEMBRILLO','QUIROGA','CALCETA')THEN 'R2'
+											                  WHEN A.CANTON IN ('QUITO','RUMINAHUI') THEN 'R1' ELSE B.REGION 
+											              END REGION_F
+											         FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO A 
+											         LEFT JOIN ( SELECT PROVINCIA, CANTON, REGION 
+														           FROM OID_DB.MAPEO.SAC_REGION_ALTA 
+														          WHERE (DPA_CANTON||DPA_PARROQUIA)<>'1318131850' 
+														            AND (DPA_PROVINCIA||DPA_CANTON) NOT IN ('040402','131302') GROUP BY 1,2,3) B        
+											          ON A.CANTON=B.CANTON  )  A                  
+											 WHERE TIPOTRANSACCION  IN ('BAJA_FIJO','CANC_FIJO','BAJA_MIG' )
+											   AND FECHA_PROCESO >= DATE('20261101')     
+											   AND FECHA_PROCESO < DATE('20261201')     
+										
+
+											 )  B
+
+								 LEFT JOIN (SELECT *
+								              FROM (SELECT  SUBSCRIBER_ID,OFICINA_EJECUTIVO,CANAL_VENTA_EJECUTIVO,MARCA,MODELO,ANCHO_BANDA ANCHO_BANDA_INV,                  
+								                            ROW_NUMBER() OVER(PARTITION BY A.SUBSCRIBER_ID ORDER BY A.FECHA_PROCESO DESC) NFILA
+								                     FROM OID_DB.OID_DB.OID_INVENTARIO_FIJO A
+								                    WHERE A.FECHA_PROCESO >= DATE('20261101')
+								                    AND A.FECHA_PROCESO < DATE('20261201')
+								                      AND TIPO_SERVICIO = 'PRIMARIA'
+								                    ORDER BY A.ID_PRODUCTO) X
+								             WHERE X.NFILA = 1) C
+											 
+								  ON B.SUBSCRIBER_ID = C.SUBSCRIBER_ID	) A	 ) A  
+								  
+								  
+			LEFT JOIN (SELECT *
+			             FROM ( SELECT USUARIO, CAMPANIA AS CAMPANIA_SAC
+			                      FROM ( SELECT USUARIO, CAMPANIA, 
+			                                    ROW_NUMBER() OVER(PARTITION BY USUARIO ORDER BY CAMPANIA DESC) ORDEN
+			                              FROM SANDBOX.SAC_FID.SAC_USUARIOS_CAMPANIAS ) A
+			                     WHERE ORDEN=1 ) A) B 
+								 
+			  ON A.USUARIO_REGISTRO = B.USUARIO
+
+			LEFT JOIN (SELECT *
+			             FROM ( SELECT USUARIO, CAMPANIA AS CAMPANIA_SAC_2
+			                      FROM ( SELECT USUARIO, CAMPANIA, 
+			                                    ROW_NUMBER() OVER(PARTITION BY USUARIO ORDER BY CAMPANIA DESC) ORDEN
+			                               FROM SANDBOX.SAC_FID.SAC_USUARIOS_CAMPANIAS ) A
+			                      WHERE ORDEN=1 ) A ) C 
+								  
+			  ON A.USUARIO_ULTIMA_TRANSACCION = C.USUARIO 					  
+    ) A
+
+
+
+
+TABLERO: 
+Descripción de “BAJAS_FIJO”
+
+Suma de NUM_SERVICIOS desglosado por FECHA_PROCESO año, FECHA_PROCESO (MA), TIPO_BAJA y ID_IDENTIFICACION (grupo) vs. SUBPRODUCTO_HOMOLOGADO (grupo) 1. Los datos se filtran en MALA_VENTA, TIPO_SERVICIO, USUARIO_REGISTRO, MODALIDAD, COINCIDENCIA_ALTA_BAJA, SUBSCRIBER_ID, FAMILIA_ORIG, SUBPRODUCTO_HOMOLOGADO, CLIENTE_PRUEBA, TIPOTRANSACCION, DESCRIPCION_PLAN y ID_CICLO. El filtro MALA_VENTA conserva NO. El filtro TIPO_SERVICIO conserva PRIMARIA. El filtro USUARIO_REGISTRO conserva 616 de 617 miembros. El filtro MODALIDAD conserva 6 de 7 miembros. El filtro COINCIDENCIA_ALTA_BAJA conserva N. El filtro SUBSCRIBER_ID conserva 20.982 de 20.982 miembros. El filtro FAMILIA_ORIG conserva 7 de 17 miembros. El filtro SUBPRODUCTO_HOMOLOGADO conserva 8 de 20 miembros. El filtro CLIENTE_PRUEBA conserva NO. El filtro TIPOTRANSACCION conserva BAJA_FIJO y CANC_FIJO. El filtro DESCRIPCION_PLAN conserva 1.663 de 1.670 miembros. El filtro ID_CICLO conserva 22 de 23 miembros. La vista se filtra en FECHA_PROCESO año, TIPO_BAJA, FECHA_PROCESO (MA) y SUBPRODUCTO_HOMOLOGADO (grupo) 1. El filtro FECHA_PROCESO año conserva 2026. El filtro TIPO_BAJA conserva VOLUNTARIA. El filtro FECHA_PROCESO (MA) conserva noviembre de 2026. El filtro SUBPRODUCTO_HOMOLOGADO (grupo) 1 conserva Internet, TV DTH, Telefonia y Television.
+
+Marcas
+
+El tipo de marca es Texto (Automático).
+Marcas apiladas está activado.
+Estantes
+
+Filas:	SUBPRODUCTO_HOMOLOGADO (grupo) 1
+Columnas:	Año de FECHA_PROCESO, Mes, Año de FECHA_PROCESO, TIPO_BAJA, ID_IDENTIFICACION (grupo)
+Filtros:	MALA_VENTA, TIPO_SERVICIO, USUARIO_REGISTRO, MODALIDAD, COINCIDENCIA_ALTA_BAJA, SUBSCRIBER_ID, Año de FECHA_PROCESO, FAMILIA_ORIG, SUBPRODUCTO_HOMOLOGADO, TIPO_BAJA, CLIENTE_PRUEBA, Mes, Año de FECHA_PROCESO, TIPOTRANSACCION, DESCRIPCION_PLAN, ID_CICLO, SUBPRODUCTO_HOMOLOGADO (grupo) 1
+Texto:	Suma de NUM_SERVICIOS
+Dimensiones
+
+ID_IDENTIFICACION (grupo) tiene 2 miembros en esta hoja
+Miembros: Corporativo; Masivo; Todo
+ID_IDENTIFICACION (grupo) está ordenado en forma manual.
+SUBPRODUCTO_HOMOLOGADO (grupo) 1 tiene 4 miembros en esta hoja
+Miembros: Internet; TV DTH; Telefonia; Television; Todo
+FECHA_PROCESO (MA) tiene 1 miembros en esta hoja
+Miembros: noviembre de 2026
+CLIENTE_PRUEBA tiene 1 miembros en esta hoja
+Miembros: NO
+COINCIDENCIA_ALTA_BAJA tiene 1 miembros en esta hoja
+Miembros: N
+DESCRIPCION_PLAN tiene 1.663 miembros en esta hoja
+Miembros: $1 de Descuento por 24 meses mesh; $10 dcto adulto mayor; $10 de Descuento Tercera Edad; $12.50 de Descuento Discapacidad; $17.50 de Descuento Discapacidad; ...
+FAMILIA_ORIG tiene 7 miembros en esta hoja
+Miembros: Cloud; Datacenter; Datos; Internet; Servicios Administrados; ...
+ID_CICLO tiene 22 miembros en esta hoja
+Miembros: 02; 03; 04; 14; 15; ...
+MALA_VENTA tiene 1 miembros en esta hoja
+Miembros: NO
+MODALIDAD tiene 6 miembros en esta hoja
+Miembros: Cambio Plan Paquete; Deregistar suscriptor para servicio fijo; Mantención Up/Down grade; Upgrade de Paquete; Venta Adicional; ...
+SUBPRODUCTO_HOMOLOGADO tiene 8 miembros en esta hoja
+Miembros: Cloud; Datacenter; Datos; Internet; Servicios Administrados; ...
+SUBSCRIBER_ID tiene 20.982 miembros en esta hoja
+Miembros: 1000005466; 1000008844; 1000015357; 1000016503; 1000017991; ...
+TIPOTRANSACCION tiene 2 miembros en esta hoja
+Miembros: BAJA_FIJO; CANC_FIJO
+TIPO_BAJA tiene 1 miembros en esta hoja
+Miembros: Todo; VOLUNTARIA
+TIPO_BAJA está ordenado en forma manual.
+TIPO_SERVICIO tiene 1 miembros en esta hoja
+Miembros: PRIMARIA
+USUARIO_REGISTRO tiene 616 miembros en esta hoja
+Miembros: 101; AAGUIRRL; AALARCOP; AALAVAUA; NULL; ...
+FECHA_PROCESO año tiene 1 miembros en esta hoja
+Miembros: 2026
+Medidas
+
+Suma de NUM_SERVICIOS va de 1 a 5.611 en esta hoja.
+1 tabla lógica utilizada para determinar el valor:
+Consulta SQL personalizada
+Detalles de fuente de datos
+
+Fuente de datos:	Consulta SQL personalizada (OID_DB)
+Tipo:	Hyper
+Versión:	2
+Base de datos:	C:/Users/aledesmm/AppData/Local/Temp/TableauTemp/TEMP_1m71nvt0iy0i2q1d61lz60sy6gs2.tmp
+Tabla:	Extract (Extract.Extract)
+1 tabla lógica:
+Consulta SQL personalizada
