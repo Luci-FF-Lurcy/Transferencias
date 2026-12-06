@@ -1,44 +1,142 @@
 SELECT
 
+    -- Periodo de análisis
+    TO_CHAR(A.FECHA_PROCESO, 'YYYYMM') AS PERIODO,
+
     -- Homologación de productos
     CASE
-        WHEN SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
+        WHEN A.SUBPRODUCTO_HOMOLOGADO = 'INTERNET'
             THEN 'Internet'
-        WHEN SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
-            AND TECNOLOGIA = 'DTH'
+        WHEN A.SUBPRODUCTO_HOMOLOGADO IN ('TV', 'Television', 'IPTV')
+            AND A.TECNOLOGIA = 'DTH'
             THEN 'TV DTH'
-        WHEN SUBPRODUCTO_HOMOLOGADO = 'TV'
-            AND TECNOLOGIA IN ('HFC', 'GPON')
+        WHEN A.SUBPRODUCTO_HOMOLOGADO = 'TV'
+            AND A.TECNOLOGIA IN ('HFC', 'GPON')
             THEN 'Television'
-        WHEN SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
+        WHEN A.SUBPRODUCTO_HOMOLOGADO IN ('OTT', 'IPTV')
             THEN 'Television'
-        WHEN SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
+        WHEN A.SUBPRODUCTO_HOMOLOGADO = 'LINEA FIJA'
             THEN 'Telefonia'
-        ELSE SUBPRODUCTO_HOMOLOGADO
+        ELSE A.SUBPRODUCTO_HOMOLOGADO
     END AS PRODUCTO_FINAL,
 
     -- Homologación de identificación
     CASE
-        WHEN ID_IDENTIFICACION IN ('CED', 'PAS')
+        WHEN A.ID_IDENTIFICACION IN ('CED', 'PAS')
             THEN 'MASIVO'
-        WHEN ID_IDENTIFICACION = 'RUC' OR ID_IDENTIFICACION IS NULL
+        WHEN A.ID_IDENTIFICACION = 'RUC'
+            OR A.ID_IDENTIFICACION IS NULL
             THEN 'CORPORATIVO'
-        ELSE UPPER(ID_IDENTIFICACION)
+        ELSE UPPER(A.ID_IDENTIFICACION)
     END AS IDENTIFICACION_FINAL,
 
-    SUM(NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
+    -- Región obtenida de la tabla de bajas programadas
+    COALESCE(B.REGION_FINAL, 'SIN ESPECIFICAR') AS REGION_FINAL,
 
-FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO
+    -- Contabilizar las bajas de la tabla de movimientos
+    SUM(A.NUM_SERVICIOS) AS BAJAS_VOLUNTARIAS
 
-WHERE FECHA_PROCESO >= DATE '2026-11-01'
-    AND FECHA_PROCESO < DATE '2026-12-01'
-    AND TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
-    AND TIPO_SERVICIO = 'PRIMARIA'
-    AND CLIENTE_PRUEBA = 'NO'
-    AND COINCIDENCIA_ALTA_BAJA = 'N'
+-- =====================================================
+-- TABLA PRINCIPAL: MOVIMIENTOS
+-- =====================================================
+
+FROM OID_DB.OID_DB.OID_MOVIMIENTOS_FIJO A
+
+-- =====================================================
+-- CRUCE CON INFORMACIÓN REGIONAL
+-- =====================================================
+
+LEFT JOIN (
+
+    SELECT
+        P.SUBSCRIBER_ID,
+        P.FECHA_PROCESO,
+        P.TECNOLOGIA,
+
+        -- Obtener una única región por abonado,
+        -- periodo y tecnología para no duplicar bajas
+        CASE
+            WHEN COUNT(DISTINCT R.REGION) = 1
+                THEN MAX(R.REGION)
+            ELSE NULL
+        END AS REGION_FINAL
+
+    FROM SANDBOX.SAC_RET.SAC_ABONADOS_BAJAS_INT_PROG P
+
+    LEFT JOIN (
+
+        -- Mapeo de infraestructura GPON
+        SELECT DISTINCT
+            'GPON' AS TECNOLOGIA,
+            CLUSTE AS NODO_MAPEO,
+            CASE
+                WHEN REGION = 'R1' THEN 'REGION 1'
+                WHEN REGION = 'R2' THEN 'REGION 2'
+            END AS REGION
+
+        FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_GPON
+
+        WHERE FECHA_PROCESO = (
+            SELECT MAX(FECHA_PROCESO)
+            FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_GPON
+        )
+
+        UNION ALL
+
+        -- Mapeo de infraestructura HFC
+        SELECT DISTINCT
+            'HFC' AS TECNOLOGIA,
+            NODO AS NODO_MAPEO,
+            CASE
+                WHEN REGION_HUB IN ('R1', 'REGION 1')
+                    THEN 'REGION 1'
+                WHEN REGION_HUB IN ('R2', 'REGION 2')
+                    THEN 'REGION 2'
+            END AS REGION
+
+        FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_HFC
+
+        WHERE FECHA_PROCESO = (
+            SELECT MAX(FECHA_PROCESO)
+            FROM OID_DB.MAPEO.TIC_HPS_LIBERADAS_HFC
+        )
+
+    ) R
+
+        -- Replicar el cruce de nodos del tablero regional
+        ON P.TECNOLOGIA = R.TECNOLOGIA
+        AND (
+               P.NODO_FINAL = R.NODO_MAPEO
+            OR SUBSTR(P.NODO_FINAL, 1, 6) = R.NODO_MAPEO
+            OR SUBSTR(P.NODO_FINAL, 4, 6) = R.NODO_MAPEO
+            OR SUBSTR(P.NODO_FINAL, 1, 5) = R.NODO_MAPEO
+        )
+
+    -- Limitar el mapeo al periodo analizado
+    WHERE P.FECHA_PROCESO = '202611'
+
+    GROUP BY 1, 2, 3
+
+) B
+
+    -- Relacionar las bajas oficiales con su información regional
+    ON A.SUBSCRIBER_ID = B.SUBSCRIBER_ID
+    AND TO_CHAR(A.FECHA_PROCESO, 'YYYYMM') = B.FECHA_PROCESO
+    AND A.TECNOLOGIA = B.TECNOLOGIA
+
+-- =====================================================
+-- FILTROS ORIGINALES DE BAJAS VOLUNTARIAS
+-- =====================================================
+
+WHERE A.FECHA_PROCESO >= DATE '2026-11-01'
+    AND A.FECHA_PROCESO < DATE '2026-12-01'
+    AND A.TIPOTRANSACCION IN ('BAJA_FIJO', 'CANC_FIJO')
+    AND A.TIPO_SERVICIO = 'PRIMARIA'
+    AND A.CLIENTE_PRUEBA = 'NO'
+    AND A.COINCIDENCIA_ALTA_BAJA = 'N'
 
     -- Exclusión de planes
-    AND DESCRIPCION_PLAN NOT IN (
+    AND A.DESCRIPCION_PLAN NOT IN (
         'claro video',
         'CLARO_VIDEO_ADICIONAL',
         'CLARO_VIDEO_FREEMIUM',
@@ -52,7 +150,7 @@ WHERE FECHA_PROCESO >= DATE '2026-11-01'
     )
 
     -- Exclusión de subproductos
-    AND SUBPRODUCTO_HOMOLOGADO NOT IN (
+    AND A.SUBPRODUCTO_HOMOLOGADO NOT IN (
         'Arrendamiento de Equipos',
         'Cloud',
         'Datacenter',
@@ -63,20 +161,20 @@ WHERE FECHA_PROCESO >= DATE '2026-11-01'
 
     -- Exclusión de bajas por mora
     AND NOT COALESCE(
-        ORIGEN = 'LEG'
-        AND TIPO_SOT = 'Desconexion de Servicio por Mora',
+        A.ORIGEN = 'LEG'
+        AND A.TIPO_SOT = 'Desconexion de Servicio por Mora',
         FALSE
     )
 
     AND NOT COALESCE(
-        ORIGEN = 'HWE'
-        AND MODALIDAD = 'Desvincular Grupo FMC',
+        A.ORIGEN = 'HWE'
+        AND A.MODALIDAD = 'Desvincular Grupo FMC',
         FALSE
     )
 
     AND NOT COALESCE(
-        ORIGEN = 'HWE'
-        AND TIPO_MOTIVO_ATENCION IN (
+        A.ORIGEN = 'HWE'
+        AND A.TIPO_MOTIVO_ATENCION IN (
             'Deactivate by DC',
             'Desactivacion por cobranzas',
             'Desconexion de Servicio por Mora'
@@ -85,15 +183,15 @@ WHERE FECHA_PROCESO >= DATE '2026-11-01'
     )
 
     -- Exclusión de bajas diferidas
-    AND COALESCE(TIPO_MOTIVO_ATENCION, '') 
+    AND COALESCE(A.TIPO_MOTIVO_ATENCION, '')
         <> 'Deactivate by delay activation (DC)'
 
     -- Exclusión de malas ventas
-    AND COALESCE(TIPO_MOTIVO_ATENCION, '') NOT IN (
+    AND COALESCE(A.TIPO_MOTIVO_ATENCION, '') NOT IN (
         'Control de Vta Escenario 1',
         'Control de Vta Escenario 2',
         'Control de Vta Escenario 3'
     )
 
-GROUP BY 1, 2
-ORDER BY 1, 2
+GROUP BY 1, 2, 3, 4
+ORDER BY 1, 2, 3, 4;
